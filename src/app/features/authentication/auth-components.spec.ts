@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { AccountStatus, UserRole } from '../../core/models/enums';
+import { GeocodingService } from '../../core/services/geocoding.service';
 import { LoginComponent } from './login.component';
 import { RegisterComponent } from './register.component';
 
@@ -40,13 +41,21 @@ describe('Authentication Components', () => {
     expect(authSpy.login).toHaveBeenCalledTimes(1);
   });
 
-  it('RegisterComponent validates recipient capacity and handles API errors', () => {
+  it('RegisterComponent validates recipient capacity and requires a geocoded Jaipur address', () => {
     const authSpy = jasmine.createSpyObj<AuthService>('AuthService', ['register']);
     authSpy.register.and.returnValue(throwError(() => ({ status: 409, message: 'Email exists' })));
+    const geoSpy = jasmine.createSpyObj<GeocodingService>('GeocodingService', ['searchJaipurAddresses']);
+    geoSpy.searchJaipurAddresses.and.returnValue(
+      of([{ displayName: 'Malviya Nagar, Jaipur, Rajasthan', latitude: 26.8549, longitude: 75.8243 }])
+    );
 
     TestBed.configureTestingModule({
       imports: [RegisterComponent],
-      providers: [provideRouter([]), { provide: AuthService, useValue: authSpy }]
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: authSpy },
+        { provide: GeocodingService, useValue: geoSpy }
+      ]
     });
 
     const fixture = TestBed.createComponent(RegisterComponent);
@@ -64,5 +73,20 @@ describe('Authentication Components', () => {
     comp.submit();
     expect(comp.form.invalid).toBeTrue();
     expect(authSpy.register).not.toHaveBeenCalled();
+
+    comp.form.patchValue({ capacity: 50 });
+    comp.selectAddress({
+      displayName: 'Malviya Nagar, Jaipur, Rajasthan',
+      latitude: 26.8549,
+      longitude: 75.8243
+    });
+    comp.submit();
+    expect(authSpy.register).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        address: 'Malviya Nagar, Jaipur, Rajasthan',
+        latitude: 26.8549,
+        longitude: 75.8243
+      })
+    );
   });
 });

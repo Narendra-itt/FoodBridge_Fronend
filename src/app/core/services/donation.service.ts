@@ -7,6 +7,7 @@ import {
   CreateDonationRequest,
   Donation,
   NearbyDonation,
+  NearbyDonor,
   NearbyRecipient,
   UpdateDonationRequest
 } from '../models/donation.models';
@@ -92,8 +93,28 @@ export class DonationService {
       .pipe(map(unwrapApiResponse));
   }
 
-  getNearbyRecipients(donationId: string, pageNumber = 1, pageSize = 20): Observable<PagedResult<NearbyRecipient>> {
-    const params = buildQueryParams({ donationId, pageNumber, pageSize });
+  getNearbyDonors(query: {
+    latitude: number;
+    longitude: number;
+    radiusKm?: number;
+    pageNumber?: number;
+    pageSize?: number;
+  }): Observable<PagedResult<NearbyDonor>> {
+    const params = buildQueryParams(query);
+    return this.http
+      .get<ApiResponse<PagedResult<NearbyDonor>>>(`${environment.apiBaseUrl}/donors/nearby`, { params })
+      .pipe(map(unwrapApiResponse));
+  }
+
+  getNearbyRecipients(query: {
+    donationId?: string;
+    latitude?: number;
+    longitude?: number;
+    radiusKm?: number;
+    pageNumber?: number;
+    pageSize?: number;
+  }): Observable<PagedResult<NearbyRecipient>> {
+    const params = buildQueryParams(query);
     return this.http
       .get<ApiResponse<PagedResult<NearbyRecipient>>>(`${environment.apiBaseUrl}/recipients/nearby`, { params })
       .pipe(map(unwrapApiResponse));

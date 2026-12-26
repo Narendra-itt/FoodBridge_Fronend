@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { NormalizedApiError } from '../../core/interceptors/error.interceptor';
 import { UserRole } from '../../core/models/enums';
+import { GeocodedAddress, GeocodingService } from '../../core/services/geocoding.service';
 import { AlertBannerComponent } from '../../shared/components/alert-banner.component';
 
 @Component({
@@ -130,21 +132,64 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner.compo
           </div>
         }
 
-        <div class="form-field">
-          <label for="address">Primary Address (optional)</label>
-          <input id="address" type="text" formControlName="address" placeholder="Street, City" />
+        <div class="form-field address-autocomplete">
+          <label for="addressQuery">Jaipur Address (Select from dropdown)</label>
+          <div class="address-search-row">
+            <input
+              id="addressQuery"
+              type="text"
+              formControlName="addressQuery"
+              placeholder="Type area or street in Jaipur (e.g. Malviya Nagar, C-Scheme)..."
+              autocomplete="off"
+              (input)="onAddressInput()"
+            />
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              [disabled]="searchingAddress()"
+              (click)="triggerManualSearch()"
+            >
+              {{ searchingAddress() ? 'Searching...' : 'Find Address' }}
+            </button>
+          </div>
+
+          @if (addressSearchError()) {
+            <span class="field-error">{{ addressSearchError() }}</span>
+          }
+
+          @if (showDropdown()) {
+            <div class="address-dropdown" role="listbox" aria-label="Jaipur address suggestions">
+              @if (searchingAddress()) {
+                <div class="dropdown-status">Searching Jaipur addresses...</div>
+              } @else if (addressSuggestions().length === 0) {
+                <div class="dropdown-status">No Jaipur addresses found. Try another locality or landmark.</div>
+              } @else {
+                @for (item of addressSuggestions(); track item.displayName) {
+                  <button
+                    type="button"
+                    class="dropdown-option"
+                    role="option"
+                    (click)="selectAddress(item)"
+                  >
+                    <span class="option-title">{{ item.displayName }}</span>
+                    <span class="option-coords">{{ item.latitude.toFixed(4) }}, {{ item.longitude.toFixed(4) }}</span>
+                  </button>
+                }
+              }
+            </div>
+          }
+
+          @if ((form.controls.address.touched || form.controls.addressQuery.touched) && (form.controls.latitude.invalid || form.controls.longitude.invalid)) {
+            <span class="field-error">Please search and select a Jaipur address from the dropdown.</span>
+          }
         </div>
 
-        <div class="form-grid">
-          <div class="form-field">
-            <label for="lat">Latitude (optional)</label>
-            <input id="lat" type="number" step="0.000001" formControlName="latitude" />
+        @if (form.controls.latitude.value !== null && form.controls.longitude.value !== null) {
+          <div class="location-preview">
+            <strong>Verified Jaipur Address:</strong> {{ form.controls.address.value }}
+            <span>(Lat: {{ form.controls.latitude.value }}, Lng: {{ form.controls.longitude.value }})</span>
           </div>
-          <div class="form-field">
-            <label for="lng">Longitude (optional)</label>
-            <input id="lng" type="number" step="0.000001" formControlName="longitude" />
-          </div>
-        </div>
+        }
 
         <button type="submit" class="btn btn-primary submit-btn" [disabled]="loading()">
           {{ loading() ? 'Submitting registration...' : 'Create Account' }}
@@ -196,22 +241,94 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner.compo
       font-weight: 600;
       cursor: pointer;
     }
+    .address-autocomplete {
+      position: relative;
+    }
+    .address-search-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: stretch;
+      input { flex: 1; }
+    }
+    .address-dropdown {
+      position: relative;
+      margin-top: 0.35rem;
+      border: 1px solid var(--fb-border);
+      border-radius: 10px;
+      background: #ffffff;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1);
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 20;
+    }
+    .dropdown-status {
+      padding: 0.75rem 0.9rem;
+      font-size: 0.84rem;
+      color: var(--fb-muted);
+    }
+    .dropdown-option {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.2rem;
+      padding: 0.65rem 0.9rem;
+      border: none;
+      border-bottom: 1px solid #f1f5f9;
+      background: #ffffff;
+      text-align: left;
+      cursor: pointer;
+      &:last-child { border-bottom: none; }
+      &:hover { background: #f0fdf4; }
+    }
+    .option-title {
+      font-size: 0.85rem;
+      color: #0f172a;
+      font-weight: 500;
+      line-height: 1.35;
+    }
+    .option-coords {
+      font-size: 0.75rem;
+      color: var(--fb-primary);
+      font-weight: 600;
+    }
+    .location-preview {
+      margin: 0.25rem 0 0.85rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+      font-size: 0.83rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+      span { color: #047857; font-size: 0.78rem; font-weight: 600; }
+    }
     .submit-btn { width: 100%; padding: 0.7rem 1rem; font-size: 0.95rem; margin-top: 0.25rem; }
     .footer-link { margin: 1.25rem 0 0; text-align: center; font-size: 0.9rem; color: var(--fb-muted); }
     .footer-link a { color: var(--fb-primary); font-weight: 600; text-decoration: none; }
     @media (max-width: 520px) {
       .role-tabs { grid-template-columns: 1fr; }
+      .address-search-row { flex-direction: column; }
     }
   `]
 })
 export class RegisterComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly geocodingService = inject(GeocodingService);
   private readonly route = inject(ActivatedRoute);
+  private readonly addressSearch$ = new Subject<string>();
 
   protected readonly UserRole = UserRole;
   protected readonly selectedRole = signal<UserRole>(UserRole.Donor);
   protected readonly loading = signal(false);
+  protected readonly searchingAddress = signal(false);
+  protected readonly showDropdown = signal(false);
+  protected readonly addressSuggestions = signal<GeocodedAddress[]>([]);
+  protected readonly addressSearchError = signal<string | null>(null);
   protected readonly showPassword = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly errorDetails = signal<string[] | undefined>(undefined);
@@ -225,9 +342,10 @@ export class RegisterComponent implements OnInit {
     capacity: [50 as number | null],
     serviceRadiusKm: [10 as number | null],
     collectionCapability: ['SelfPickup'],
-    address: [''],
-    latitude: [null as number | null],
-    longitude: [null as number | null]
+    addressQuery: ['', [Validators.required]],
+    address: ['', [Validators.required]],
+    latitude: [null as number | null, [Validators.required]],
+    longitude: [null as number | null, [Validators.required]]
   });
 
   ngOnInit(): void {
@@ -235,6 +353,74 @@ export class RegisterComponent implements OnInit {
     if (roleParam === 'recipient') {
       this.selectRole(UserRole.RecipientOrganization);
     }
+
+    this.addressSearch$
+      .pipe(
+        debounceTime(400),
+        distinctUntilChanged(),
+        switchMap((query) => {
+          const trimmed = query.trim();
+          if (trimmed.length < 2) {
+            this.showDropdown.set(false);
+            this.addressSuggestions.set([]);
+            this.searchingAddress.set(false);
+            return of([] as GeocodedAddress[]);
+          }
+          this.searchingAddress.set(true);
+          this.showDropdown.set(true);
+          this.addressSearchError.set(null);
+          return this.geocodingService.searchJaipurAddresses(trimmed).pipe(
+            catchError(() => {
+              this.addressSearchError.set('Unable to fetch Jaipur addresses right now. Please try again.');
+              return of([] as GeocodedAddress[]);
+            })
+          );
+        })
+      )
+      .subscribe((results) => {
+        this.addressSuggestions.set(results);
+        this.searchingAddress.set(false);
+      });
+  }
+
+  onAddressInput(): void {
+    // Clear previously resolved coordinates when user edits the query so stale lat/lng are never submitted.
+    this.form.patchValue({ address: '', latitude: null, longitude: null });
+    this.addressSearch$.next(this.form.controls.addressQuery.value ?? '');
+  }
+
+  triggerManualSearch(): void {
+    const query = (this.form.controls.addressQuery.value ?? '').trim();
+    if (query.length < 2) {
+      this.addressSearchError.set('Please enter at least 2 characters to search in Jaipur.');
+      return;
+    }
+    this.searchingAddress.set(true);
+    this.showDropdown.set(true);
+    this.addressSearchError.set(null);
+    this.geocodingService
+      .searchJaipurAddresses(query)
+      .pipe(
+        catchError(() => {
+          this.addressSearchError.set('Unable to fetch Jaipur addresses right now. Please try again.');
+          return of([] as GeocodedAddress[]);
+        })
+      )
+      .subscribe((results) => {
+        this.addressSuggestions.set(results);
+        this.searchingAddress.set(false);
+      });
+  }
+
+  selectAddress(item: GeocodedAddress): void {
+    this.form.patchValue({
+      addressQuery: item.displayName,
+      address: item.displayName,
+      latitude: item.latitude,
+      longitude: item.longitude
+    });
+    this.showDropdown.set(false);
+    this.addressSearchError.set(null);
   }
 
   clearError(): void {
@@ -284,9 +470,19 @@ export class RegisterComponent implements OnInit {
         next: () => {
           this.loading.set(false);
           this.successMessage.set(
-            'Registration successful! Your account is Pending Verification by an administrator.'
+            'Registration successful! Your account and Jaipur location are saved and Pending Verification.'
           );
-          this.form.reset({ capacity: 50, serviceRadiusKm: 10, collectionCapability: 'SelfPickup' });
+          this.addressSuggestions.set([]);
+          this.showDropdown.set(false);
+          this.form.reset({
+            capacity: 50,
+            serviceRadiusKm: 10,
+            collectionCapability: 'SelfPickup',
+            addressQuery: '',
+            address: '',
+            latitude: null,
+            longitude: null
+          });
         },
         error: (err: NormalizedApiError) => {
           this.loading.set(false);

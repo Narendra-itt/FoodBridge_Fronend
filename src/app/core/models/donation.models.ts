@@ -56,6 +56,8 @@ export interface NearbyDonation {
   pickupDeadline: string;
   safeUntil: string;
   address: string;
+  latitude: number;
+  longitude: number;
   distanceKm: number;
 }
 
@@ -65,7 +67,22 @@ export interface NearbyRecipient {
   capacity: number;
   serviceRadiusKm: number;
   collectionCapability: string;
+  address: string;
+  latitude: number;
+  longitude: number;
   distanceKm: number;
+  activeRequestCount?: number;
+}
+
+export interface NearbyDonor {
+  donorId: string;
+  businessName: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  distanceKm: number;
+  activeDonationCount: number;
+  activeDonations: NearbyDonation[];
 }
 
 export interface SubmitDonationRequestPayload {

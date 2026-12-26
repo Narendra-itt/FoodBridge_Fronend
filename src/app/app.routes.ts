@@ -49,6 +49,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       {
+        path: 'map',
+        loadComponent: () =>
+          import('./features/map/map-explorer.component').then((m) => m.MapExplorerComponent)
+      },
+      {
         path: 'notifications',
         loadComponent: () =>
           import('./features/notifications/notifications-page.component').then((m) => m.NotificationsPageComponent)
