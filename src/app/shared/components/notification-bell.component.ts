@@ -17,7 +17,10 @@ import { NotificationService } from '../../core/services/notification.service';
         aria-label="Toggle notifications"
         [attr.aria-expanded]="dropdownOpen()"
       >
-        <span class="bell-icon" aria-hidden="true">🔔</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
         @if (notificationService.unreadCount() > 0) {
           <span class="count-pill">{{ notificationService.unreadCount() }}</span>
         }
@@ -43,7 +46,7 @@ import { NotificationService } from '../../core/services/notification.service';
                 </div>
               </div>
             } @empty {
-              <p class="empty-notif">No notifications yet.</p>
+              <p class="empty-notif">You are all caught up.</p>
             }
           </div>
         </div>
@@ -54,52 +57,70 @@ import { NotificationService } from '../../core/services/notification.service';
     .bell-wrapper { position: relative; }
     .bell-btn {
       position: relative;
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      border-radius: 8px;
-      padding: 0.45rem 0.65rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      background: #ffffff;
+      color: var(--fb-text-secondary);
+      border: 1px solid var(--fb-border);
+      border-radius: 10px;
       cursor: pointer;
+      transition: all 0.15s ease;
+      &:hover { background: var(--fb-light-green); color: var(--fb-primary); border-color: var(--fb-mint-border); }
     }
     .count-pill {
       position: absolute;
-      top: -6px;
-      right: -6px;
+      top: -5px;
+      right: -5px;
       background: #dc2626;
       color: #ffffff;
+      border: 2px solid #ffffff;
       border-radius: 9999px;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       font-weight: 700;
-      padding: 0.1rem 0.4rem;
+      min-width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0.3rem;
     }
     .dropdown {
       position: absolute;
       right: 0;
-      top: calc(100% + 0.5rem);
-      width: 320px;
+      top: calc(100% + 0.55rem);
+      width: 340px;
       max-width: 90vw;
       background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+      border: 1px solid var(--fb-border);
+      border-radius: 14px;
+      box-shadow: var(--fb-shadow-lg);
       z-index: 50;
       overflow: hidden;
+      animation: dropIn 0.16s var(--fb-ease) both;
+    }
+    @keyframes dropIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
     }
     .dropdown-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid #e2e8f0;
-      font-size: 0.9rem;
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--fb-border);
+      font-size: 0.88rem;
+      a { color: var(--fb-primary); text-decoration: none; font-weight: 600; font-size: 0.82rem; }
     }
-    .dropdown-header a { color: #1b5e20; text-decoration: none; font-weight: 600; }
-    .dropdown-body { max-height: 300px; overflow-y: auto; }
-    .notif-item { padding: 0.75rem 1rem; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; }
-    .notif-item.unread { background: #f0fdf4; }
-    .notif-msg { margin: 0 0 0.35rem; color: #1e293b; }
-    .notif-meta { display: flex; justify-content: space-between; align-items: center; color: #64748b; font-size: 0.75rem; }
-    .mark-btn { background: none; border: none; color: #1b5e20; font-weight: 600; cursor: pointer; padding: 0; }
-    .empty-notif { padding: 1.25rem; text-align: center; color: #64748b; margin: 0; font-size: 0.85rem; }
+    .dropdown-body { max-height: 320px; overflow-y: auto; }
+    .notif-item { padding: 0.8rem 1rem; border-bottom: 1px solid #f1f5f9; font-size: 0.84rem; }
+    .notif-item.unread { background: var(--fb-light-green); }
+    .notif-msg { margin: 0 0 0.35rem; color: var(--fb-text); line-height: 1.4; }
+    .notif-meta { display: flex; justify-content: space-between; align-items: center; color: var(--fb-muted); font-size: 0.74rem; }
+    .mark-btn { background: none; border: none; color: var(--fb-primary); font-weight: 600; cursor: pointer; padding: 0; }
+    .empty-notif { padding: 1.5rem; text-align: center; color: var(--fb-muted); margin: 0; font-size: 0.85rem; }
   `]
 })
 export class NotificationBellComponent implements OnInit {
