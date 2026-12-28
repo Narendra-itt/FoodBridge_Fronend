@@ -42,7 +42,7 @@ describe('Authentication Components', () => {
   });
 
   it('RegisterComponent validates recipient capacity and requires a geocoded Jaipur address', () => {
-    const authSpy = jasmine.createSpyObj<AuthService>('AuthService', ['register']);
+    const authSpy = jasmine.createSpyObj<AuthService>('AuthService', ['register', 'sendOtp', 'verifyOtp']);
     authSpy.register.and.returnValue(throwError(() => ({ status: 409, message: 'Email exists' })));
     const geoSpy = jasmine.createSpyObj<GeocodingService>('GeocodingService', ['searchJaipurAddresses']);
     geoSpy.searchJaipurAddresses.and.returnValue(

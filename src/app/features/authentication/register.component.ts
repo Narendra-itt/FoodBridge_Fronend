@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -11,7 +11,7 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner.compo
 @Component({
   selector: 'app-register-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, AlertBannerComponent],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, AlertBannerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="auth-card">
@@ -61,12 +61,59 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner.compo
 
           <div class="form-field">
             <label for="email">Email Address</label>
-            <input id="email" type="email" formControlName="email" placeholder="you@organization.org" />
+            <div class="email-otp-row">
+              <input
+                id="email"
+                type="email"
+                formControlName="email"
+                placeholder="you@organization.org"
+                (input)="onEmailChanged()"
+              />
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                [disabled]="sendingOtp() || form.controls.email.invalid"
+                (click)="sendEmailOtp()"
+              >
+                {{ sendingOtp() ? 'Sending...' : (otpSent() ? 'Resend OTP' : 'Send OTP') }}
+              </button>
+            </div>
             @if (form.controls.email.touched && form.controls.email.invalid) {
               <span class="field-error">Valid email is required.</span>
             }
+            @if (emailVerified()) {
+              <span class="otp-verified">Email verified via OTP</span>
+            }
           </div>
         </div>
+
+        @if (otpSent() && !emailVerified()) {
+          <div class="otp-panel">
+            <label for="otpInput">Enter 6-digit OTP sent to your email</label>
+            <div class="email-otp-row">
+              <input
+                id="otpInput"
+                type="text"
+                maxlength="6"
+                [ngModel]="otpCode()"
+                (ngModelChange)="otpCode.set($event)"
+                [ngModelOptions]="{ standalone: true }"
+                placeholder="6-digit code"
+              />
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                [disabled]="verifyingOtp() || otpCode().trim().length < 6"
+                (click)="verifyEmailOtp()"
+              >
+                {{ verifyingOtp() ? 'Verifying...' : 'Verify OTP' }}
+              </button>
+            </div>
+            @if (otpFeedback()) {
+              <span class="otp-hint">{{ otpFeedback() }}</span>
+            }
+          </div>
+        }
 
         <div class="form-grid">
           <div class="form-field">
@@ -225,6 +272,32 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner.compo
         strong { color: var(--fb-primary); }
       }
     }
+    .email-otp-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: stretch;
+      input { flex: 1; }
+    }
+    .otp-panel {
+      margin: 0 0 1rem;
+      padding: 0.85rem;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--fb-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      label { font-size: 0.84rem; font-weight: 600; color: #0f172a; }
+    }
+    .otp-verified {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #166534;
+    }
+    .otp-hint {
+      font-size: 0.8rem;
+      color: var(--fb-primary);
+    }
     .password-wrap {
       position: relative;
       display: flex;
@@ -241,9 +314,7 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner.compo
       font-weight: 600;
       cursor: pointer;
     }
-    .address-autocomplete {
-      position: relative;
-    }
+    .address-autocomplete { position: relative; }
     .address-search-row {
       display: flex;
       gap: 0.5rem;
@@ -281,17 +352,8 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner.compo
       &:last-child { border-bottom: none; }
       &:hover { background: #f0fdf4; }
     }
-    .option-title {
-      font-size: 0.85rem;
-      color: #0f172a;
-      font-weight: 500;
-      line-height: 1.35;
-    }
-    .option-coords {
-      font-size: 0.75rem;
-      color: var(--fb-primary);
-      font-weight: 600;
-    }
+    .option-title { font-size: 0.85rem; color: #0f172a; font-weight: 500; line-height: 1.35; }
+    .option-coords { font-size: 0.75rem; color: var(--fb-primary); font-weight: 600; }
     .location-preview {
       margin: 0.25rem 0 0.85rem;
       padding: 0.65rem 0.85rem;
@@ -311,7 +373,7 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner.compo
     .footer-link a { color: var(--fb-primary); font-weight: 600; text-decoration: none; }
     @media (max-width: 520px) {
       .role-tabs { grid-template-columns: 1fr; }
-      .address-search-row { flex-direction: column; }
+      .address-search-row, .email-otp-row { flex-direction: column; }
     }
   `]
 })
@@ -325,6 +387,12 @@ export class RegisterComponent implements OnInit {
   protected readonly UserRole = UserRole;
   protected readonly selectedRole = signal<UserRole>(UserRole.Donor);
   protected readonly loading = signal(false);
+  protected readonly sendingOtp = signal(false);
+  protected readonly verifyingOtp = signal(false);
+  protected readonly otpSent = signal(false);
+  protected readonly emailVerified = signal(false);
+  protected readonly otpCode = signal('');
+  protected readonly otpFeedback = signal<string | null>(null);
   protected readonly searchingAddress = signal(false);
   protected readonly showDropdown = signal(false);
   protected readonly addressSuggestions = signal<GeocodedAddress[]>([]);
@@ -383,8 +451,62 @@ export class RegisterComponent implements OnInit {
       });
   }
 
+  onEmailChanged(): void {
+    this.emailVerified.set(false);
+    this.otpSent.set(false);
+    this.otpCode.set('');
+    this.otpFeedback.set(null);
+  }
+
+  sendEmailOtp(): void {
+    if (this.form.controls.email.invalid) {
+      this.form.controls.email.markAsTouched();
+      return;
+    }
+
+    const email = (this.form.controls.email.value ?? '').trim();
+    this.sendingOtp.set(true);
+    this.clearError();
+    this.authService.sendOtp(email, 'Registration').subscribe({
+      next: (res) => {
+        this.sendingOtp.set(false);
+        this.otpSent.set(true);
+        this.otpFeedback.set(
+          res.emailDispatched
+            ? `OTP sent to ${res.email} via Brevo. Check your inbox.`
+            : `OTP generated for ${res.email}. Configure BREVO_API_KEY for live email delivery.`
+        );
+      },
+      error: (err: NormalizedApiError) => {
+        this.sendingOtp.set(false);
+        this.errorMessage.set(err?.message ?? 'Failed to send OTP.');
+      }
+    });
+  }
+
+  verifyEmailOtp(): void {
+    const email = (this.form.controls.email.value ?? '').trim();
+    const code = this.otpCode().trim();
+    if (!email || !code) return;
+
+    this.verifyingOtp.set(true);
+    this.clearError();
+    this.authService.verifyOtp(email, code, 'Registration').subscribe({
+      next: (res) => {
+        this.verifyingOtp.set(false);
+        if (res.verified) {
+          this.emailVerified.set(true);
+          this.otpFeedback.set(null);
+        }
+      },
+      error: (err: NormalizedApiError) => {
+        this.verifyingOtp.set(false);
+        this.errorMessage.set(err?.message ?? 'Invalid or expired OTP.');
+      }
+    });
+  }
+
   onAddressInput(): void {
-    // Clear previously resolved coordinates when user edits the query so stale lat/lng are never submitted.
     this.form.patchValue({ address: '', latitude: null, longitude: null });
     this.addressSearch$.next(this.form.controls.addressQuery.value ?? '');
   }
@@ -474,6 +596,9 @@ export class RegisterComponent implements OnInit {
           );
           this.addressSuggestions.set([]);
           this.showDropdown.set(false);
+          this.otpSent.set(false);
+          this.emailVerified.set(false);
+          this.otpCode.set('');
           this.form.reset({
             capacity: 50,
             serviceRadiusKm: 10,

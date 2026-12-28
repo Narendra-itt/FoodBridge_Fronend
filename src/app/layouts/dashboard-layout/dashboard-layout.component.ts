@@ -348,6 +348,7 @@ export class DashboardLayoutComponent {
           { label: 'Pickup Management', route: '/donor/pickups', icon: 'truck' },
           { label: 'Nearby Map', route: '/map', icon: 'map' },
           { label: 'Analytics & Reports', route: '/donor/reports', icon: 'chart' },
+          { label: 'Complaints', route: '/complaints', icon: 'shield' },
           { label: 'Donor Profile', route: '/donor/profile', icon: 'user' },
           { label: 'Notifications', route: '/notifications', icon: 'bell' }
         ];
@@ -359,6 +360,7 @@ export class DashboardLayoutComponent {
           { label: 'My Requests', route: '/recipient/requests', icon: 'inbox' },
           { label: 'Upcoming Pickups', route: '/recipient/pickups', icon: 'truck' },
           { label: 'Analytics & Reports', route: '/recipient/reports', icon: 'chart' },
+          { label: 'Complaints', route: '/complaints', icon: 'shield' },
           { label: 'Organization Profile', route: '/recipient/profile', icon: 'user' },
           { label: 'Notifications', route: '/notifications', icon: 'bell' }
         ];
@@ -367,6 +369,7 @@ export class DashboardLayoutComponent {
           { label: 'Admin Overview', route: '/admin/dashboard', icon: 'home' },
           { label: 'Verification Queue', route: '/admin/verifications', icon: 'shield' },
           { label: 'Account Controls', route: '/admin/users', icon: 'user' },
+          { label: 'Operations & Audit', route: '/admin/operations', icon: 'box' },
           { label: 'Nearby Map', route: '/map', icon: 'map' },
           { label: 'Analytics & Reports', route: '/admin/reports', icon: 'chart' },
           { label: 'Notifications', route: '/notifications', icon: 'bell' }

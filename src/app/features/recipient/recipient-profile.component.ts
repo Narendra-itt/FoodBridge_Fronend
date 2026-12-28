@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { NormalizedApiError } from '../../core/interceptors/error.interceptor';
 import { RecipientProfile } from '../../core/models/account.models';
 import { RecipientService } from '../../core/services/recipient.service';
+import { ReliabilityBreakdown } from '../../core/services/admin.service';
 import { UserService } from '../../core/services/user.service';
 import { AlertBannerComponent } from '../../shared/components/alert-banner.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
@@ -86,6 +87,45 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
           {{ saving() ? 'Saving...' : 'Save Organization Profile' }}
         </button>
       </form>
+
+      @if (reliability(); as rel) {
+        <div class="card" style="margin-top: 1.5rem;">
+          <h3>Organization Reliability Score</h3>
+          <p>
+            <strong>Current Score:</strong> {{ rel.currentScore ?? rel.computedScore }} / 100
+            (Computed: {{ rel.computedScore }} over last {{ rel.rollingWindowDays }} days)
+          </p>
+          <p style="font-size: 0.85rem; color: var(--fb-muted);">{{ rel.explanation }}</p>
+          <div style="display:flex; gap:1rem; flex-wrap:wrap; margin:0.75rem 0; font-size:0.9rem;">
+            <span>Completed Pickups: <strong>{{ rel.completedPickups }}</strong></span>
+            <span>Cancellations: <strong>{{ rel.recipientCancellations }}</strong></span>
+            <span>No-Shows: <strong>{{ rel.confirmedNoShows }}</strong></span>
+            <span>Unresolved Incidents: <strong>{{ rel.unresolvedIncidents }}</strong></span>
+          </div>
+
+          <div style="margin-top: 1rem;">
+            <label for="appealReason"><strong>Submit Score Appeal</strong></label>
+            <div style="display:flex; gap:0.5rem; margin-top:0.4rem;">
+              <input id="appealReason" type="text" [value]="appealReason()" (input)="appealReason.set($any($event.target).value)" placeholder="Explain why your score should be reviewed..." style="flex:1; padding:0.45rem 0.65rem; border:1px solid #cbd5e1; border-radius:6px;" />
+              <button type="button" class="btn btn-secondary btn-sm" (click)="submitAppeal()">Submit Appeal</button>
+            </div>
+          </div>
+
+          @if (rel.appeals.length > 0) {
+            <div style="margin-top: 1rem;">
+              <strong>Recent Appeals</strong>
+              <ul style="margin: 0.4rem 0 0; padding-left: 1.2rem; font-size: 0.85rem;">
+                @for (a of rel.appeals; track a.appealId) {
+                  <li>
+                    [{{ a.status }}] {{ a.reason }}
+                    @if (a.adminNotes) { — Admin: {{ a.adminNotes }} }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      }
     }
   `
 })
@@ -94,6 +134,8 @@ export class RecipientProfileComponent implements OnInit {
   private readonly userService = inject(UserService);
   private readonly recipientService = inject(RecipientService);
   private readonly authService = inject(AuthService);
+  protected readonly reliability = signal<ReliabilityBreakdown | null>(null);
+  protected readonly appealReason = signal('');
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -114,6 +156,10 @@ export class RecipientProfileComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.recipientService.getMyReliability().subscribe({
+      next: (rel) => this.reliability.set(rel),
+      error: () => void 0
+    });
     forkJoin({
       user: this.userService.getMe(),
       recipient: this.recipientService.getMyProfile()
@@ -175,6 +221,19 @@ export class RecipientProfileComponent implements OnInit {
         this.saving.set(false);
         this.error.set(err?.message ?? 'Failed to update profile.');
       }
+    });
+  }
+
+  submitAppeal(): void {
+    const reason = this.appealReason().trim();
+    if (!reason) return;
+    this.recipientService.submitReliabilityAppeal(reason).subscribe({
+      next: () => {
+        this.appealReason.set('');
+        this.success.set('Reliability appeal submitted for admin review.');
+        this.recipientService.getMyReliability().subscribe({ next: (rel) => this.reliability.set(rel) });
+      },
+      error: (err: NormalizedApiError) => this.error.set(err?.message ?? 'Failed to submit appeal.')
     });
   }
 

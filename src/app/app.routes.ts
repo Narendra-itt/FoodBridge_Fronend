@@ -54,6 +54,11 @@ export const routes: Routes = [
           import('./features/map/map-explorer.component').then((m) => m.MapExplorerComponent)
       },
       {
+        path: 'complaints',
+        loadComponent: () =>
+          import('./features/complaints/complaints-page.component').then((m) => m.ComplaintsPageComponent)
+      },
+      {
         path: 'notifications',
         loadComponent: () =>
           import('./features/notifications/notifications-page.component').then((m) => m.NotificationsPageComponent)
@@ -163,6 +168,11 @@ export const routes: Routes = [
             path: 'verifications',
             loadComponent: () =>
               import('./features/admin/admin-verifications.component').then((m) => m.AdminVerificationsComponent)
+          },
+          {
+            path: 'operations',
+            loadComponent: () =>
+              import('./features/admin/admin-operations.component').then((m) => m.AdminOperationsComponent)
           },
           {
             path: 'users',

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+ï»¿import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -9,6 +9,7 @@ import { DonationRequestStatus, DonationStatus } from '../../core/models/enums';
 import { DonationImage, MatchedRecipient, WaitlistEntry, WaitlistStatus } from '../../core/models/phase4.models';
 import { DonationRequestService } from '../../core/services/donation-request.service';
 import { DonationService } from '../../core/services/donation.service';
+import { ComplaintFeedbackService } from '../../core/services/complaint-feedback.service';
 import { DonationImageService, MatchingService, WaitlistService } from '../../core/services/phase4.services';
 import { PickupService } from '../../core/services/pickup.service';
 import { AlertBannerComponent } from '../../shared/components/alert-banner.component';
@@ -40,7 +41,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
         <div class="detail-top">
           <div>
             <h2>{{ d.foodName }}</h2>
-            <p class="muted">{{ d.category }} · {{ d.dietType }}</p>
+            <p class="muted">{{ d.category }} ï¿½ {{ d.dietType }}</p>
           </div>
           <app-status-badge
             [label]="donationStatusBadge(d.status).label"
@@ -63,7 +64,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
           </div>
         </div>
 
-        <p><strong>Pickup Window:</strong> {{ d.pickupStart | date: 'short' }} – {{ d.pickupDeadline | date: 'short' }}</p>
+        <p><strong>Pickup Window:</strong> {{ d.pickupStart | date: 'short' }} ï¿½ {{ d.pickupDeadline | date: 'short' }}</p>
         <p><strong>Safe Consumption Deadline:</strong> {{ d.safeUntil | date: 'short' }}</p>
         @if (d.description) {
           <p><strong>Description:</strong> {{ d.description }}</p>
@@ -91,7 +92,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                 <tr>
                   <td><strong>{{ req.recipientOrganizationName }}</strong></td>
                   <td>{{ req.requestedQuantity }} {{ d.unit }}</td>
-                  <td>{{ req.approvedQuantity ?? '—' }}</td>
+                  <td>{{ req.approvedQuantity ?? 'ï¿½' }}</td>
                   <td>
                     <app-status-badge
                       [label]="requestStatusBadge(req.status).label"
@@ -141,7 +142,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                         </button>
                       </div>
                     } @else {
-                      <span>Actual: {{ req.actualQuantity ?? '—' }}</span>
+                      <span>Actual: {{ req.actualQuantity ?? 'ï¿½' }}</span>
                     }
                   </td>
                 </tr>
@@ -161,7 +162,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
           <div class="match-row">
             <div class="match-head">
               <strong>{{ match.organizationName }}</strong>
-              <span class="score-pill">Score: {{ match.matchScore }}/100 · {{ match.distanceKm }} km</span>
+              <span class="score-pill">Score: {{ match.matchScore }}/100 ï¿½ {{ match.distanceKm }} km</span>
             </div>
             <ul class="explain-list">
               @for (exp of match.explanations; track exp) {
@@ -181,7 +182,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
         <h2>Waitlist Queue</h2>
         @for (w of waitlist(); track w.waitlistEntryId) {
           <div class="waitlist-row">
-            <span>#{{ w.queuePosition }} · <strong>{{ w.recipientOrganizationName }}</strong> ({{ w.requestedQuantity }} {{ d.unit }})</span>
+            <span>#{{ w.queuePosition }} ï¿½ <strong>{{ w.recipientOrganizationName }}</strong> ({{ w.requestedQuantity }} {{ d.unit }})</span>
             <span class="muted">{{ waitlistStatusLabel(w.status) }}</span>
           </div>
         } @empty {
@@ -233,6 +234,7 @@ export class DonorDonationDetailComponent implements OnInit {
   private readonly matchingService = inject(MatchingService);
   private readonly waitlistService = inject(WaitlistService);
   private readonly imageService = inject(DonationImageService);
+  private readonly feedbackService = inject(ComplaintFeedbackService);
 
   protected readonly DonationRequestStatus = DonationRequestStatus;
   protected readonly DonationStatus = DonationStatus;
@@ -246,6 +248,9 @@ export class DonorDonationDetailComponent implements OnInit {
   protected readonly images = signal<DonationImage[]>([]);
   protected readonly approvalQuantities = signal<Record<string, number>>({});
   protected readonly handoverQuantities = signal<Record<string, number>>({});
+  protected readonly ratings = signal<Record<string, number>>({});
+  protected readonly feedbackComments = signal<Record<string, string>>({});
+  protected readonly ratedIds = signal<Record<string, boolean>>({});
 
   private donationId = '';
 

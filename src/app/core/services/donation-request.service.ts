@@ -51,6 +51,12 @@ export class DonationRequestService {
       .pipe(map(unwrapApiResponse));
   }
 
+  confirmAdjustment(requestId: string): Observable<DonationRequestItem> {
+    return this.http
+      .post<ApiResponse<DonationRequestItem>>(`${this.apiBaseUrl}/requests/${requestId}/confirm-adjustment`, {})
+      .pipe(map(unwrapApiResponse));
+  }
+
   decline(requestId: string, payload?: DeclineDonationRequestPayload): Observable<DonationRequestItem> {
     return this.http
       .post<ApiResponse<DonationRequestItem>>(`${this.apiBaseUrl}/requests/${requestId}/decline`, payload ?? {})

@@ -57,6 +57,25 @@ export class AuthService {
     );
   }
 
+  sendOtp(email: string, purpose = 'Registration'): Observable<{ email: string; expiresAt: string; emailDispatched: boolean }> {
+    return this.http
+      .post<ApiResponse<{ email: string; expiresAt: string; emailDispatched: boolean }>>(`${this.baseUrl}/send-otp`, {
+        email,
+        purpose
+      })
+      .pipe(map((res) => this.unwrap(res)));
+  }
+
+  verifyOtp(email: string, code: string, purpose = 'Registration'): Observable<{ verified: boolean; message: string }> {
+    return this.http
+      .post<ApiResponse<{ verified: boolean; message: string }>>(`${this.baseUrl}/verify-otp`, {
+        email,
+        code,
+        purpose
+      })
+      .pipe(map((res) => this.unwrap(res)));
+  }
+
   login(payload: LoginRequest): Observable<AuthResponse> {
     return this.http.post<ApiResponse<AuthResponse>>(`${this.baseUrl}/login`, payload).pipe(
       map((res) => this.unwrap(res)),
