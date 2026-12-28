@@ -202,6 +202,46 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
         </div>
       }
 
+      @if (activeTab() === 'reliability') {
+        <div class="card table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Organization</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Adjusted Score (0-100)</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of appeals(); track a.appealId) {
+                <tr>
+                  <td><strong>{{ a.organizationName }}</strong></td>
+                  <td>{{ a.reason }}</td>
+                  <td>{{ a.status }}</td>
+                  <td>
+                    <input type="number" min="0" max="100" step="1" [value]="appealScores()[a.appealId] ?? ''" (input)="setAppealScore(a.appealId, $any($event.target).value)" placeholder="Optional" style="width:90px;" />
+                  </td>
+                  <td>
+                    @if (a.status === 1 || a.status === 'Pending') {
+                      <div style="display:flex;gap:0.4rem;">
+                        <button type="button" class="btn btn-primary btn-sm" (click)="resolveAppeal(a, true)">Approve</button>
+                        <button type="button" class="btn btn-danger btn-sm" (click)="resolveAppeal(a, false)">Reject</button>
+                      </div>
+                    } @else {
+                      <span>{{ a.adminNotes ?? 'Resolved' }}</span>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5">No reliability appeals found.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
       @if (activeTab() === 'audit') {
         <div class="card filter-bar">
           <div class="form-field" style="max-width: 280px;">
@@ -323,9 +363,11 @@ export class AdminOperationsComponent implements OnInit {
       donations: this.adminService.getDonations({ pageSize: 50 }).pipe(catchError(() => of(null))),
       complaints: this.complaintService.getAdminComplaints(undefined, 1, 50).pipe(catchError(() => of(null))),
       policies: this.adminService.getFoodSafetyPolicies().pipe(catchError(() => of([] as FoodSafetyPolicyItem[]))),
-      auditLogs: this.adminService.getAuditLogs({ entityType: this.auditEntityFilter() || undefined, pageSize: 50 }).pipe(catchError(() => of(null)))
+      auditLogs: this.adminService.getAuditLogs({ entityType: this.auditEntityFilter() || undefined, pageSize: 50 }).pipe(catchError(() => of(null))),
+      appeals: this.adminService.getReliabilityAppeals(undefined, 1, 50).pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ donations, complaints, policies, auditLogs }) => {
+      next: ({ donations, complaints, policies, auditLogs, appeals }) => {
+        this.appeals.set(appeals?.items ?? []);
         this.donations.set(donations?.items ?? []);
         this.complaints.set(complaints?.items ?? []);
         this.policies.set(policies);
