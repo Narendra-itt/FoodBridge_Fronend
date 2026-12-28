@@ -102,6 +102,12 @@ export interface DeclineDonationRequestPayload {
   reason?: string | null;
 }
 
+export interface PartyContact {
+  name: string;
+  email: string;
+  address?: string | null;
+}
+
 export interface DonationRequestItem {
   requestId: string;
   donationId: string;
@@ -114,6 +120,9 @@ export interface DonationRequestItem {
   expectedArrivalAt?: string | null;
   createdAt: string;
   decisionReason?: string | null;
+  requiresRecipientConfirmation?: boolean;
+  donorContact?: PartyContact | null;
+  recipientContact?: PartyContact | null;
 }
 
 export interface ConfirmHandoverPayload {
@@ -140,6 +149,8 @@ export interface PickupOutcome {
   handoverAt?: string | null;
   noShowAt?: string | null;
   discrepancyNotes?: string | null;
+  donorContact?: PartyContact | null;
+  recipientContact?: PartyContact | null;
 }
 
 export interface NotificationItem {

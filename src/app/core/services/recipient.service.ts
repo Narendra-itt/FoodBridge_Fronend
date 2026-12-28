@@ -8,6 +8,7 @@ import {
   UpdateRecipientProfileRequest
 } from '../models/account.models';
 import { ApiResponse } from '../models/api.models';
+import { ReliabilityAppealItem, ReliabilityBreakdown } from './admin.service';
 import { unwrapApiResponse } from './api-http.helpers';
 
 @Injectable({ providedIn: 'root' })
@@ -25,5 +26,20 @@ export class RecipientService {
 
   updateMyProfile(payload: UpdateRecipientProfileRequest): Observable<RecipientProfile> {
     return this.http.put<ApiResponse<RecipientProfile>>(`${this.baseUrl}/me`, payload).pipe(map(unwrapApiResponse));
+  }
+
+  getMyReliability(): Observable<ReliabilityBreakdown> {
+    return this.http
+      .get<ApiResponse<ReliabilityBreakdown>>(`${this.baseUrl}/me/reliability`)
+      .pipe(map(unwrapApiResponse));
+  }
+
+  submitReliabilityAppeal(reason: string, requestId?: string | null): Observable<ReliabilityAppealItem> {
+    return this.http
+      .post<ApiResponse<ReliabilityAppealItem>>(`${this.baseUrl}/me/reliability/appeal`, {
+        reason,
+        requestId: requestId ?? null
+      })
+      .pipe(map(unwrapApiResponse));
   }
 }

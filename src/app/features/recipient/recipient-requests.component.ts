@@ -72,8 +72,24 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                     [label]="statusBadge(req.status).label"
                     [tone]="statusBadge(req.status).tone"
                   />
+                  @if (req.requiresRecipientConfirmation) {
+                    <div class="confirm-hint">Adjusted qty: confirm needed</div>
+                  }
+                  @if (req.donorContact) {
+                    <div class="contact-hint">
+                      {{ req.donorContact.name }} · {{ req.donorContact.email }}
+                      @if (req.donorContact.address) {
+                        · {{ req.donorContact.address }}
+                      }
+                    </div>
+                  }
                 </td>
                 <td>
+                  @if (req.requiresRecipientConfirmation) {
+                    <button type="button" class="btn btn-primary btn-sm" (click)="confirmAdjustment(req)">
+                      Confirm Adjusted Qty
+                    </button>
+                  }
                   @if (canCancel(req.status)) {
                     <button type="button" class="btn btn-danger btn-sm" (click)="cancelTarget.set(req)">
                       Cancel
@@ -131,6 +147,8 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
     .rate-select { padding: 0.3rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 6px; }
     .rate-input { padding: 0.3rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px; width: 135px; }
     .rated-pill { font-size: 0.8rem; font-weight: 600; color: #166534; }
+    .confirm-hint { font-size: 0.75rem; font-weight: 600; color: #b45309; margin-top: 0.25rem; }
+    .contact-hint { font-size: 0.75rem; color: var(--fb-muted); margin-top: 0.25rem; }
   `]
 })
 export class RecipientRequestsComponent implements OnInit {
@@ -172,6 +190,18 @@ export class RecipientRequestsComponent implements OnInit {
       status === DonationRequestStatus.PartiallyAccepted ||
       status === DonationRequestStatus.AwaitingPickup
     );
+  }
+
+  confirmAdjustment(req: DonationRequestItem): void {
+    this.requestService.confirmAdjustment(req.requestId).subscribe({
+      next: () => {
+        this.success.set('Adjusted quantity confirmed.');
+        this.loadRequests();
+      },
+      error: (err: NormalizedApiError) => {
+        this.error.set(err?.message ?? 'Unable to confirm adjustment.');
+      }
+    });
   }
 
   confirmCancel(): void {

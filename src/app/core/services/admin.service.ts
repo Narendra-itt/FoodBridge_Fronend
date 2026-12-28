@@ -54,6 +54,33 @@ export interface FoodSafetyPolicyItem {
   isActive: boolean;
 }
 
+export interface ReliabilityAppealItem {
+  appealId: string;
+  recipientId: string;
+  organizationName: string;
+  requestId?: string | null;
+  reason: string;
+  status: number | string;
+  adminNotes?: string | null;
+  adjustedScore?: number | null;
+  createdAt: string;
+  reviewedAt?: string | null;
+}
+
+export interface ReliabilityBreakdown {
+  recipientId: string;
+  organizationName: string;
+  currentScore?: number | null;
+  computedScore: number;
+  rollingWindowDays: number;
+  completedPickups: number;
+  recipientCancellations: number;
+  confirmedNoShows: number;
+  unresolvedIncidents: number;
+  explanation: string;
+  appeals: ReliabilityAppealItem[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminService {
   private readonly http = inject(HttpClient);
@@ -78,9 +105,12 @@ export class AdminService {
       .pipe(map(() => void 0));
   }
 
-  suspendUser(userId: string): Observable<AccountStatusChange> {
+  suspendUser(userId: string, cancelActiveListings = false, reason?: string | null): Observable<AccountStatusChange> {
     return this.http
-      .post<ApiResponse<AccountStatusChange>>(`${this.baseUrl}/users/${userId}/suspend`, {})
+      .post<ApiResponse<AccountStatusChange>>(`${this.baseUrl}/users/${userId}/suspend`, {
+        cancelActiveListings,
+        reason: reason ?? null
+      })
       .pipe(map(unwrapApiResponse));
   }
 
@@ -122,6 +152,43 @@ export class AdminService {
       .put<ApiResponse<FoodSafetyPolicyItem>>(`${this.baseUrl}/food-safety-policies/${policyId}`, {
         maxHoldingHours,
         isActive
+      })
+      .pipe(map(unwrapApiResponse));
+  }
+
+  getRecipientReliability(recipientId: string): Observable<ReliabilityBreakdown> {
+    return this.http
+      .get<ApiResponse<ReliabilityBreakdown>>(`${this.baseUrl}/recipients/${recipientId}/reliability`)
+      .pipe(map(unwrapApiResponse));
+  }
+
+  overrideRecipientReliability(recipientId: string, newScore: number, reason: string): Observable<ReliabilityBreakdown> {
+    return this.http
+      .put<ApiResponse<ReliabilityBreakdown>>(`${this.baseUrl}/recipients/${recipientId}/reliability`, {
+        newScore,
+        reason
+      })
+      .pipe(map(unwrapApiResponse));
+  }
+
+  getReliabilityAppeals(status?: string, pageNumber = 1, pageSize = 20): Observable<PagedResult<ReliabilityAppealItem>> {
+    const params = buildQueryParams({ status, pageNumber, pageSize });
+    return this.http
+      .get<ApiResponse<PagedResult<ReliabilityAppealItem>>>(`${this.baseUrl}/reliability/appeals`, { params })
+      .pipe(map(unwrapApiResponse));
+  }
+
+  resolveReliabilityAppeal(
+    appealId: string,
+    approve: boolean,
+    adminNotes: string,
+    adjustedScore?: number | null
+  ): Observable<ReliabilityAppealItem> {
+    return this.http
+      .post<ApiResponse<ReliabilityAppealItem>>(`${this.baseUrl}/reliability/appeals/${appealId}/resolve`, {
+        approve,
+        adminNotes,
+        adjustedScore: adjustedScore ?? null
       })
       .pipe(map(unwrapApiResponse));
   }

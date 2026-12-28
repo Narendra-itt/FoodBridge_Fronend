@@ -106,7 +106,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                         Suspend
                       </button>
                     } @else {
-                      <span class="muted">—</span>
+                      <span class="muted">ï¿½</span>
                     }
                   } @else {
                     <span class="muted">Protected</span>
@@ -122,6 +122,8 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
         </table>
       </div>
     }
+
+    <div class="card" style="margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem;"><input id="cancelListingsChk" type="checkbox" [checked]="cancelActiveListingsOnSuspend()" (change)="cancelActiveListingsOnSuspend.set($any($event.target).checked)" /><label for="cancelListingsChk">When suspending a donor, immediately cancel their active listings and notify recipients</label></div>
 
     <app-confirm-dialog
       [open]="pendingTarget() !== null"
@@ -156,6 +158,7 @@ export class AdminUsersComponent implements OnInit {
   protected readonly statusFilter = signal('');
   protected readonly pendingTarget = signal<AdminUserItem | null>(null);
   protected readonly pendingAction = signal<'suspend' | 'reactivate'>('suspend');
+  protected readonly cancelActiveListingsOnSuspend = signal(false);
 
   protected readonly filteredUsers = computed(() => {
     const q = this.searchText().trim().toLowerCase();
@@ -212,7 +215,7 @@ export class AdminUsersComponent implements OnInit {
 
     const req$ =
       action === 'suspend'
-        ? this.adminService.suspendUser(user.userId)
+        ? this.adminService.suspendUser(user.userId, this.cancelActiveListingsOnSuspend())
         : this.adminService.reactivateUser(user.userId);
 
     req$.subscribe({

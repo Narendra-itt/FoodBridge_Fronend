@@ -47,7 +47,7 @@ import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader
           <input id="to" type="date" formControlName="to" />
         </div>
       </div>
-      <button type="submit" class="btn btn-primary btn-sm">Apply Date Filter</button>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;"><button type="submit" class="btn btn-primary btn-sm">Apply Date Filter</button><button type="button" class="btn btn-secondary btn-sm" (click)="downloadDonationsCsv()">Export Donations CSV</button><button type="button" class="btn btn-secondary btn-sm" (click)="downloadImpactCsv()">Export Impact CSV</button></div>
     </form>
 
     @if (loading()) {
@@ -87,8 +87,8 @@ import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader
           <tbody>
             @for (row of history(); track row.id) {
               <tr>
-                <td><strong>{{ row.foodName || '—' }}</strong></td>
-                <td>{{ row.category || '—' }}</td>
+                <td><strong>{{ row.foodName || 'ï¿½' }}</strong></td>
+                <td>{{ row.category || 'ï¿½' }}</td>
                 <td class="tabular-nums">{{ row.quantity }} {{ row.unit }}</td>
                 <td>{{ row.status }}</td>
                 <td>{{ row.timestamp | date: 'medium' }}</td>
@@ -184,5 +184,36 @@ export class ReportsPageComponent implements OnInit {
         this.loading.set(false);
       }
     });
+  }
+
+  downloadDonationsCsv(): void {
+    const raw = this.filterForm.getRawValue();
+    this.reportService.exportDonationsCsv({
+      from: raw.from ? new Date(raw.from).toISOString() : null,
+      to: raw.to ? new Date(raw.to).toISOString() : null
+    }).subscribe({
+      next: (b) => this.triggerDownload(b, 'donations-report.csv'),
+      error: (e: NormalizedApiError) => this.error.set(e?.message ?? 'Failed to export donations CSV.')
+    });
+  }
+
+  downloadImpactCsv(): void {
+    const raw = this.filterForm.getRawValue();
+    this.reportService.exportImpactCsv({
+      from: raw.from ? new Date(raw.from).toISOString() : null,
+      to: raw.to ? new Date(raw.to).toISOString() : null
+    }).subscribe({
+      next: (b) => this.triggerDownload(b, 'impact-report.csv'),
+      error: (e: NormalizedApiError) => this.error.set(e?.message ?? 'Failed to export impact CSV.')
+    });
+  }
+
+  private triggerDownload(blob: Blob, fileName: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 }

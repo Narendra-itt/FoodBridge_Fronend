@@ -25,6 +25,20 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
 
     <app-alert-banner [message]="error()" type="error" (dismiss)="error.set(null)" />
 
+    @if (duplicateWarning()) {
+      <div class="card warning-card" style="border-left: 4px solid #d97706; margin-bottom: 1rem;">
+        <p style="margin: 0 0 0.75rem;">{{ duplicateWarning() }}</p>
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" class="btn btn-primary btn-sm" (click)="save(pendingPublish(), true)">
+            Create Anyway
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="duplicateWarning.set(null)">
+            Dismiss
+          </button>
+        </div>
+      </div>
+    }
+
     @if (loading()) {
       <app-loading-spinner message="Loading donation form..." />
     } @else if (locations().length === 0) {
@@ -138,6 +152,8 @@ export class DonorDonationFormComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly duplicateWarning = signal<string | null>(null);
+  protected readonly pendingPublish = signal(false);
   protected readonly locations = signal<LocationDto[]>([]);
   protected readonly donationId = signal<string | null>(null);
   protected readonly isEditMode = signal(false);
@@ -208,7 +224,7 @@ export class DonorDonationFormComponent implements OnInit {
     });
   }
 
-  save(publishImmediately: boolean): void {
+  save(publishImmediately: boolean, acknowledgeDuplicate = false): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -216,6 +232,8 @@ export class DonorDonationFormComponent implements OnInit {
 
     this.saving.set(true);
     this.error.set(null);
+    this.duplicateWarning.set(null);
+    this.pendingPublish.set(publishImmediately);
     const raw = this.form.getRawValue();
 
     const payload = {
@@ -229,7 +247,8 @@ export class DonorDonationFormComponent implements OnInit {
       preparedAt: new Date(raw.preparedAt).toISOString(),
       pickupStart: new Date(raw.pickupStart).toISOString(),
       pickupDeadline: new Date(raw.pickupDeadline).toISOString(),
-      storageNotes: raw.storageNotes || null
+      storageNotes: raw.storageNotes || null,
+      acknowledgeDuplicate
     };
 
     const id = this.donationId();
@@ -258,7 +277,12 @@ export class DonorDonationFormComponent implements OnInit {
       },
       error: (err: NormalizedApiError) => {
         this.saving.set(false);
-        this.error.set(err?.message ?? 'Failed to save donation.');
+        const msg = err?.message ?? 'Failed to save donation.';
+        if (msg.includes('DUPLICATE_LISTING_WARNING')) {
+          this.duplicateWarning.set(msg.replace('DUPLICATE_LISTING_WARNING:', '').trim());
+        } else {
+          this.error.set(msg);
+        }
       }
     });
   }

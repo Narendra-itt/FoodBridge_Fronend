@@ -8,7 +8,8 @@ import {
   AdminDonationItem,
   AdminService,
   AuditLogItem,
-  FoodSafetyPolicyItem
+  FoodSafetyPolicyItem,
+  ReliabilityAppealItem
 } from '../../core/services/admin.service';
 import {
   ComplaintFeedbackService,
@@ -54,6 +55,9 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
       <button type="button" class="tab-pill" [class.active]="activeTab() === 'audit'" (click)="activeTab.set('audit')">
         Audit Logs ({{ auditLogs().length }})
       </button>
+      <button type="button" class="tab-pill" [class.active]="activeTab() === 'reliability'" (click)="activeTab.set('reliability')">
+        Reliability Appeals ({{ appeals().length }})
+      </button>
     </div>
 
     @if (loading()) {
@@ -77,7 +81,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                 <tr>
                   <td><strong>{{ d.foodName }}</strong></td>
                   <td>{{ d.donorBusinessName }}</td>
-                  <td>{{ d.category }} · {{ d.dietType }}</td>
+                  <td>{{ d.category }} ï¿½ {{ d.dietType }}</td>
                   <td>{{ d.quantity }} {{ d.unit }}</td>
                   <td>{{ d.pickupDeadline | date: 'short' }}</td>
                   <td>
@@ -234,7 +238,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
                   <td><strong>{{ log.entityType }}</strong></td>
                   <td><app-status-badge [label]="log.action" tone="blue" /></td>
                   <td class="mono">{{ log.actorUserId ? log.actorUserId.slice(0, 8) + '...' : 'System' }}</td>
-                  <td class="mono json-cell">{{ log.afterJson || log.beforeJson || '—' }}</td>
+                  <td class="mono json-cell">{{ log.afterJson || log.beforeJson || 'ï¿½' }}</td>
                 </tr>
               } @empty {
                 <tr><td colspan="5">No audit logs found.</td></tr>
@@ -293,12 +297,14 @@ export class AdminOperationsComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly success = signal<string | null>(null);
-  protected readonly activeTab = signal<'donations' | 'complaints' | 'policies' | 'audit'>('donations');
+  protected readonly activeTab = signal<'donations' | 'complaints' | 'policies' | 'audit' | 'reliability'>('donations');
 
   protected readonly donations = signal<AdminDonationItem[]>([]);
   protected readonly complaints = signal<ComplaintItem[]>([]);
   protected readonly policies = signal<FoodSafetyPolicyItem[]>([]);
   protected readonly auditLogs = signal<AuditLogItem[]>([]);
+  protected readonly appeals = signal<ReliabilityAppealItem[]>([]);
+  protected readonly appealScores = signal<Record<string, string>>({});
   protected readonly auditEntityFilter = signal('');
 
   protected readonly resolutionNotes = signal<Record<string, string>>({});
@@ -387,6 +393,23 @@ export class AdminOperationsComponent implements OnInit {
         this.loadAll();
       },
       error: (err: NormalizedApiError) => this.error.set(err?.message ?? 'Failed to update food safety policy.')
+    });
+  }
+
+  setAppealScore(appealId: string, val: string): void {
+    this.appealScores.update((m) => ({ ...m, [appealId]: val }));
+  }
+
+  resolveAppeal(appeal: ReliabilityAppealItem, approve: boolean): void {
+    const rawScore = this.appealScores()[appeal.appealId];
+    const score = rawScore !== undefined && rawScore !== '' ? Number(rawScore) : null;
+    const notes = approve ? 'Appeal approved by administrator.' : 'Appeal rejected by administrator.';
+    this.adminService.resolveReliabilityAppeal(appeal.appealId, approve, notes, score).subscribe({
+      next: () => {
+        this.success.set('Reliability appeal ' + (approve ? 'approved' : 'rejected') + '.');
+        this.loadAll();
+      },
+      error: (err: NormalizedApiError) => this.error.set(err?.message ?? 'Failed to resolve reliability appeal.')
     });
   }
 

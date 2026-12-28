@@ -29,4 +29,14 @@ export class ReportService {
       .get<ApiResponse<ImpactReport>>(`${this.baseUrl}/impact`, { params })
       .pipe(map(unwrapApiResponse));
   }
+
+  exportDonationsCsv(query: { from?: string | null; to?: string | null } = {}): Observable<Blob> {
+    const params = buildQueryParams(query);
+    return this.http.get(`${this.baseUrl}/donations/export`, { params, responseType: 'blob' });
+  }
+
+  exportImpactCsv(query: { from?: string | null; to?: string | null } = {}): Observable<Blob> {
+    const params = buildQueryParams(query);
+    return this.http.get(`${this.baseUrl}/impact/export`, { params, responseType: 'blob' });
+  }
 }
